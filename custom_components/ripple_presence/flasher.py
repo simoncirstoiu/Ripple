@@ -21,6 +21,7 @@ SUB_HDR = struct.Struct('<HI')
 HEADER_STRING = b'Telink OTA Image'
 FILE_VERSION = 0xFFFFFFFF
 MAX_IMAGE_TYPE = 0xFFBF  # higher values are ZCL wildcards / security credentials
+TELINK_MANUFACTURER_ID = 0x1141  # tuya-zigbee-switch builds use it in their OTA header
 BIN_RE = re.compile(r'^Ripple-v(\d+)\.(\d+)\.(\d+)\.bin$')
 FW_DIR = ('ripple', 'firmware')
 CACHE_SUBDIR = 'cache'
@@ -38,6 +39,10 @@ ANSWER_WAIT_S = 10 * 60
 POLL_S = 5
 REINTERVIEW_TRIES = 3
 QUERY_READ_S = 20
+
+
+def _names(v):
+    return [x for x in (v if isinstance(v, list) else [v]) if x]
 
 
 def bin_version(name):
@@ -388,11 +393,31 @@ class Z2MFlasher(Flasher):
             return SimpleNamespace(manufacturer_code=manuf, image_type=itype)
         if got:
             _LOGGER.info('Ripple: %s reports OTA ids %s / %s, not usable', ieee, manuf, itype)
-        b = getattr(self, '_board', None) or {}
-        if b.get('how') == 'stock' and isinstance(b.get('stock_manufacturer_id'), int) \
-                and isinstance(b.get('stock_image_type'), int):
-            return SimpleNamespace(manufacturer_code=b['stock_manufacturer_id'], image_type=b['stock_image_type'])
-        raise FlashError('the device did not report a valid OTA manufacturer code and image type')
+        q = self._table_ids(ieee, getattr(self, '_board', None) or {})
+        if q is None:
+            raise FlashError('the device did not report a valid OTA manufacturer code and image type')
+        return q
+
+    def _table_ids(self, ieee, b):
+        """The ids the firmware on the device checks an image against, from the board table, or None.
+        Stock names: the stock firmware's ids. Config names, or a stock match on the old tuya-zigbee-switch names:
+        that firmware's ids (Telink manufacturer, firmware_image_type), which per-board Ripple builds share."""
+        how = b.get('how')
+        if how == 'stock':
+            manuf = getattr(self.core, 'shown_manufacturer', lambda _: None)(ieee)
+            model = self._shown_model(ieee)
+            tzs = (manuf in _names(b.get('old_manufacturer_names')) and model in _names(b.get('old_zb_models'))
+                   and not (manuf in _names(b.get('stock_manufacturer_name'))
+                            and model in _names(b.get('stock_model_name'))))
+        elif how == 'flashed':
+            tzs = True
+        else:
+            return None
+        mid, itype = ((TELINK_MANUFACTURER_ID, b.get('firmware_image_type')) if tzs
+                      else (b.get('stock_manufacturer_id'), b.get('stock_image_type')))
+        if isinstance(mid, int) and isinstance(itype, int) and 0 <= itype <= MAX_IMAGE_TYPE:
+            return SimpleNamespace(manufacturer_code=mid, image_type=itype)
+        return None
 
     async def _ota(self, ieee, data):
         try:

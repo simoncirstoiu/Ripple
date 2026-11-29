@@ -151,6 +151,7 @@ class FakeCore:
     def __init__(self):
         self.model = 'TS0002'
         self.shown = 'TS0002'
+        self.manufacturer = '_TZ3000_ptjcjise'
         self.ota = {'manufacturerId': 4417, 'imageTypeId': 54179}
         self.calls = []
         self.answering = True
@@ -181,6 +182,9 @@ class FakeCore:
 
     def shown_model(self, ieee):
         return self.shown
+
+    def shown_manufacturer(self, ieee):
+        return self.manufacturer
 
 
 class Files:
@@ -260,6 +264,50 @@ class Z2MFlasherTests(unittest.IsolatedAsyncioTestCase):
         await f._install(IEEE, BOARD)
         self.assertEqual(files.asked, (4417, 54179))
         self.assertIn('ota', [c[0] for c in core.calls])
+
+    async def test_device_on_tuya_zigbee_switch_gets_its_image_type(self):
+        core = FakeCore()
+        core.ota = {'manufacturerId': 4417, 'imageTypeId': 0xFFFF}
+        core.manufacturer, core.shown = 'ptjcjise', 'TS0002-IND-T'
+        f, _ = make(core)
+        f._board = {**BOARD, 'how': 'flashed', 'firmware_image_type': 47149}
+        q = await f._ask_query(IEEE)
+        self.assertEqual((q.manufacturer_code, q.image_type), (fl.TELINK_MANUFACTURER_ID, 47149))
+
+    async def test_stock_match_on_old_names_gets_the_firmware_image_type(self):
+        core = FakeCore()
+        core.ota = {}
+        core.manufacturer, core.shown = 'Tuya-TS0002-old', 'TS0002-old'
+        f, _ = make(core)
+        f._board = {**BOARD, 'old_manufacturer_names': ['Tuya-TS0002-old'], 'old_zb_models': ['TS0002-old'],
+                    'stock_manufacturer_name': '_TZ3000_ptjcjise', 'stock_model_name': 'TS0002',
+                    'firmware_image_type': 47149}
+        q = await f._ask_query(IEEE)
+        self.assertEqual((q.manufacturer_code, q.image_type), (fl.TELINK_MANUFACTURER_ID, 47149))
+
+    async def test_stock_names_keep_the_stock_ids(self):
+        core = FakeCore()
+        core.ota = {}
+        f, _ = make(core)
+        f._board = {**BOARD, 'stock_manufacturer_name': '_TZ3000_ptjcjise', 'stock_model_name': 'TS0002',
+                    'firmware_image_type': 47149}
+        q = await f._ask_query(IEEE)
+        self.assertEqual((q.manufacturer_code, q.image_type), (4417, 54179))
+
+    async def test_blank_device_without_ids_fails(self):
+        core = FakeCore()
+        core.ota = {}
+        f, _ = make(core)
+        f._board = {**BOARD, 'how': 'blank', 'firmware_image_type': 47149}
+        with self.assertRaises(FlashError):
+            await f._ask_query(IEEE)
+
+    async def test_bundled_table_has_firmware_image_types(self):
+        import json
+        path = os.path.join(os.path.dirname(__file__), '..', 'custom_components', 'ripple_presence', 'boards.json')
+        boards = json.load(open(path))['boards']
+        self.assertEqual(boards['SWITCH_INDUAL_TOUCH_TS0002']['firmware_image_type'], 47149)
+        self.assertTrue(all(isinstance(b.get('firmware_image_type'), int) for b in boards.values()))
 
     async def test_query_prefers_the_device(self):
         core = FakeCore()

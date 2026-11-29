@@ -50,6 +50,17 @@ A contribution includes pull requests, patches, code snippets in issues or discu
 
 If you are unsure whether you have the right to contribute, or if your employer needs to sign off, contact ripple@it-link.net before submitting.
 
+## Code layout
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the concepts, what every file does and what Ripple writes outside its folder.\
+A pull request that adds, moves or removes a file updates it too.\
+`tests/test_architecture_doc.py` checks that every file is listed.
+
+## Changelog
+
+A pull request that changes what users see adds one line to the Unreleased section of [CHANGELOG.md](CHANGELOG.md).\
+A release renames Unreleased to the version and date, and its release notes copy that section.
+
 ## Running the tests
 
 ```bash

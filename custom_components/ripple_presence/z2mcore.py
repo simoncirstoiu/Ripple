@@ -383,6 +383,9 @@ class Z2MCore:
     def shown_model(self, ieee):
         return (self._devs.get(ieee.lower()) or {}).get('model_id')
 
+    def shown_manufacturer(self, ieee):
+        return (self._devs.get(ieee.lower()) or {}).get('manufacturer')
+
     # ---- registries
     def _ha_device(self, ieee):
         ident = f'zigbee2mqtt_{to_z2m(ieee)}'

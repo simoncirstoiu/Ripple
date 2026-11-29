@@ -14,7 +14,8 @@ This integration finds the devices in ZHA or Zigbee2MQTT, groups them into rooms
 
 ## Tested hardware
 
-- Chip: **Telink TLSR8258**. It has a 32-bit MCU (the firmware runs it at 24 MHz), no FPU, little RAM and an IEEE 802.15.4 radio at 2.4 GHz.
+- Chip: **Telink TLSR8258**.\
+  It has a 32-bit MCU (the firmware runs it at 24 MHz), no FPU, little RAM and an IEEE 802.15.4 radio at 2.4 GHz.
 - Switches:
 
   | Gangs | Model | Board |
@@ -23,14 +24,18 @@ This integration finds the devices in ZHA or Zigbee2MQTT, groups them into rooms
   | 2 | Tuya TS0002 `_TZ3000_ptjcjise` | `SWITCH_INDUAL_TOUCH_TS0002` |
   | 3 | Tuya TS0003 `_TZ3000_jfh4mdia` | `SWITCH_BSEED_JFH4MDIA_TS0003` |
 
-- Each device keeps its original functions and stays a normal Zigbee 3.0 router. Relays, buttons, bindings and OTA work as before, in ZHA or Zigbee2MQTT.
-- Home Assistant side: the Ripple integration, on top of ZHA or Zigbee2MQTT. It needs nothing else.
+- Each device keeps its original functions and stays a normal Zigbee 3.0 router.\
+  Relays, buttons, bindings and OTA work as before, in ZHA or Zigbee2MQTT.
+- Home Assistant side: the Ripple integration, on top of ZHA or Zigbee2MQTT.\
+  It needs nothing else.
 
 ## Supported hardware
 
-Every Zigbee router board with a Telink TLSR8258 in the board table can be flashed with Ripple: 123 boards. Boards that are Zigbee end devices are not supported, because the firmware is a router build.
+Every Zigbee router board with a Telink TLSR8258 in the board table can be flashed with Ripple: 123 boards.\
+Boards that are Zigbee end devices are not supported, because the firmware is a router build.
 
-The status comes from the device database the board table is built from: fully supported, mostly supported or in progress. Only the boards in Tested hardware run Ripple in daily use.
+The status comes from the device database the board table is built from: fully supported, mostly supported or in progress.\
+Only the boards in Tested hardware run Ripple in daily use.
 
 <details>
 <summary>All 123 supported boards</summary>
@@ -178,12 +183,12 @@ These steps are for a first install.
 
 ### 1. Back up
 
-Make a full backup of Home Assistant.
+Make a full backup of Home Assistant.\
 On Zigbee2MQTT, also back up its data folder, the one with `configuration.yaml`, `database.db` and `state.json`.
 
 ### 2. Prepare ZHA or Zigbee2MQTT
 
-On ZHA, Ripple gives ZHA its quirk as a file, `ripple_quirks.py`, and ZHA loads it from a quirks folder.
+On ZHA, Ripple gives ZHA its quirk as a file, `ripple_quirks.py`, and ZHA loads it from a quirks folder.\
 Add this to `configuration.yaml` in Home Assistant, if it is not there already:
 
 ```yaml
@@ -191,25 +196,26 @@ zha:
   custom_quirks_path: /config/custom_zha_quirks/
 ```
 
-If you already have a `custom_quirks_path`, keep it: Ripple writes its file there.
+If you already have a `custom_quirks_path`, keep it: Ripple writes its file there.\
 Ripple creates the folder if it is missing.
 
-On Zigbee2MQTT, leave `advanced.enable_external_js` on (the default).
+On Zigbee2MQTT, leave `advanced.enable_external_js` on (the default).\
 If you use the external converter of the tuya-zigbee-switch project, remove it: both describe the same device models.
 
 ### 3. Install Ripple
 
-Use one of the two ways below. The Marketplace is the recommended one: it installs the latest release and tells you when a new one is out.
+Use one of the two ways below.\
+The Marketplace is the recommended one: it installs the latest release and tells you when a new one is out.
 
 #### From the Marketplace (recommended)
 
-The Marketplace is in Home Assistant 2026.11 and newer.
+The Marketplace is in Home Assistant 2026.11 and newer.\
 Ripple is not in the default catalog, so it is added from its GitHub link.
 
 1. Open Settings, Marketplace.
 2. In the upper-right corner, choose "Add from link".
-3. Enter `https://github.com/simoncirstoiu/Ripple`, then click Add.
-   If the Marketplace asks for the type, choose Integration.
+3. Enter `https://github.com/simoncirstoiu/Ripple`, then click Add.\
+   If the Marketplace asks for the type, choose Integration.\
    If no GitHub account is connected yet, the Marketplace asks you to connect one first.
 4. Open Ripple in the Marketplace and click Download.
 5. Restart Home Assistant.
@@ -218,11 +224,11 @@ Updates show up in the Marketplace and in Settings, Updates.
 
 #### Manual install
 
-Download the source archive (zip or tar.gz) of the latest release from the Releases page of this repository, and unpack it.
-Only the `custom_components/ripple_presence` folder goes into Home Assistant.
+Download `ripple_presence.zip` from the latest release on the Releases page of this repository.\
+It holds the contents of the integration folder.
 
-Copy `custom_components/ripple_presence` to `/config/custom_components/ripple_presence`.
-Create `/config/custom_components` if it does not exist.
+Unpack it into `/config/custom_components/ripple_presence`.\
+Create the folder if it does not exist.\
 Any way of reaching `/config` works: the Samba share, the SSH add-on (where `/config` is `/homeassistant`), or a file editor add-on.
 
 Restart Home Assistant.
@@ -231,14 +237,14 @@ To update, replace the folder with the one from the new release and restart Home
 
 ### 4. Set up
 
-1. Go to Settings, Devices and services, Add integration, and pick Ripple.
-   When both ZHA and MQTT are set up, Ripple asks which one runs your devices.
+1. Go to Settings, Devices and services, Add integration, and pick Ripple.\
+   When both ZHA and MQTT are set up, Ripple asks which one runs your devices.\
    For Zigbee2MQTT it asks for the base topic (default `zigbee2mqtt`).
 2. Keep "Allow writes to devices" off for the first start.
 3. Add to "Protected devices" anything Ripple must never read, write or flash.
-4. On ZHA, restart Home Assistant once more, so ZHA loads the Ripple quirk.
-   Until then, Settings, Repairs shows that a restart is needed.
-   On Zigbee2MQTT, Ripple saves its external converter `ripple.js` in `external_converters/` in the data folder by itself.
+4. On ZHA, restart Home Assistant once more, so ZHA loads the Ripple quirk.\
+   Until then, Settings, Repairs shows that a restart is needed.\
+   On Zigbee2MQTT, Ripple saves its external converter `ripple.js` in `external_converters/` in the data folder by itself.\
    If Zigbee2MQTT refuses it, Settings, Repairs says so.
 5. Open Ripple in the sidebar and check the rooms and devices it found.
 
@@ -248,7 +254,8 @@ When the rooms and links look right, turn on "Allow writes to devices".
 
 - **Rooms**: live presence, room settings, calibration, and every device in the room with its links.
 - **Devices**: the Zigbee devices running Ripple firmware, with status, firmware version, rooms and links.
-- **Bindings**: what each button controls and what controls it; add or remove one binding at a time.
+- **Bindings**: what each button controls and what controls it.\
+  Add or remove one binding at a time.
 - **Firmware**: flash the Ripple firmware onto supported devices.
 
 Each room also gets an Occupancy `binary_sensor` on a device named "Ripple - <room>".
@@ -279,7 +286,8 @@ Do not cut the power during a flash.
 
 `boards.json` lists the TLSR8258 boards Ripple knows, with their pins and the names the devices report.
 
-You can add or override boards in `/config/ripple/boards.json`; Ripple reads it again when it changes, no restart needed.
+You can add or override boards in `/config/ripple/boards.json`.\
+Ripple reads it again when it changes, no restart needed.
 
 Only router (mains powered) boards can be flashed.
 
@@ -328,7 +336,7 @@ A device with newer firmware than the integration knows is shown with "update in
   - Indoors, the receiver sees the sum of many reflected copies of the signal.
   - A person who moves anywhere near the link changes that sum, this is what makes moving people visible, and it is also why the signal fluctuates even in an empty room at a high sensitivity.
 - **Reciprocity.**
-  - The links A→B and B→A share the same propagation, so a body affects both directions alike.
+  - The links from A to B and from B to A share the same propagation, so a body affects both directions alike.
   - Noise at each receiver is independent: in a zone (the OR of its lines) the second direction lowers misses, but adds its own chance of a false ON, both directions see the same place, so they add little coverage.
 - **Physical limits:**
   - one RSSI step is 1 dB;
@@ -398,7 +406,8 @@ A device with newer firmware than the integration knows is shown with "update in
   - A zone is ON when one or multiple of its lines detects (adjustable from the Ripple integration), so the integration can also require "all" lines, or "k of n" lines, per room, in order for the zone virtual motion sensor to be triggered.
   - The switch reports **zone_state (`0xff43`)** and **per-line state (`0xff46`)** together, in one ZCL Report on the manufacturer cluster `0xfc57` (manufacturer `0x1141`). 
   - The report asks for an APS ACK, with up to 2 re-sends 5 s apart if the ACK is missing.
-  - Reports are sent on a change, plus one heartbeat every 30 min. Diagnostics and the Live stream are sent only on request.
+  - Reports are sent on a change, plus one heartbeat every 30 min.\
+    Diagnostics and the Live stream are sent only on request.
 - **Everything is tuned from Home Assistant, with no OTA:** sources, zones, s, off_s, beacon rate, calibration and self-tuning on/off.
 
 ### 5. Home Assistant integration
@@ -430,12 +439,13 @@ A device with newer firmware than the integration knows is shown with "update in
 - Because.
 
 ## Related work
-- Ripple builds on **RSS-based device-free passive localisation**, also known as radio tomographic imaging (Youssef et al.; Patwari & Wilson), and on background subtraction of RSS.
+- Ripple builds on **RSS-based device-free passive localisation**, also known as radio tomographic imaging (Youssef et al., Patwari and Wilson), and on background subtraction of RSS.
 - Commercial systems use the same principle on other radios, for example Philips Hue MotionAware (Zigbee lights) and ESPectre (Wi-Fi CSI on ESP32).
 - What is different in Ripple:
   - it runs **inside the Zigbee device firmware**, on the TLSR8258, with no hub-side model;
   - it uses only RSSI, with integer math;
-  - any Zigbee device on the network that transmits can be a sender; our firmware also send adjustable beacons.
+  - any Zigbee device on the network that transmits can be a sender.\
+    Our firmware also sends adjustable beacons.
 
 ---
 
@@ -477,6 +487,8 @@ If you find Ripple useful, you can buy me a coffee:
 [![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-blue?logo=paypal)](https://www.paypal.com/donate/?hosted_button_id=V2QB62C54UTRU)
 
 ## Development
+
+How Ripple is built, what every file does and what each term means: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Run the tests in Docker:
 

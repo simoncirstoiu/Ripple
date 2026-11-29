@@ -15,7 +15,7 @@ _spec.loader.exec_module(boards_mod)
 CHIPS = {'TLSR8258'}
 FIELDS = ('human_name', 'category', 'power', 'neutral', 'output', 'device_type', 'mcu', 'stock_manufacturer_name',
           'stock_model_name', 'old_manufacturer_names', 'old_zb_models', 'stock_manufacturer_id', 'stock_image_type',
-          'config_str', 'alt_config_str', 'status', 'tested')
+          'firmware_image_type', 'config_str', 'alt_config_str', 'status', 'tested')
 
 
 def main(src, dst):

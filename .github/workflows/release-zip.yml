@@ -1,0 +1,33 @@
+# Attaches ripple_presence.zip to every published GitHub release.
+# The Home Assistant Marketplace installs from this file (hacs.json: zip_release)
+# and shows its download count.
+name: Release zip
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag matches manifest version
+        run: |
+          v=$(python3 -c 'import json; print(json.load(open("custom_components/ripple_presence/manifest.json"))["version"])')
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "manifest.json has $v, tag is $GITHUB_REF_NAME"; exit 1; }
+
+      - name: Build zip
+        run: |
+          cd custom_components/ripple_presence
+          zip -r -X "$GITHUB_WORKSPACE/ripple_presence.zip" . -x '__pycache__/*' '*.pyc'
+
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" ripple_presence.zip --clobber

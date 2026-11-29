@@ -92,7 +92,7 @@ class Store:
 
 
 class HaStore(Store):
-    """Same data, kept in .storage/ripple through Home Assistant's Store with delayed saves."""
+    """Same data, kept in .storage/ripple_presence through Home Assistant's Store with delayed saves."""
 
     def __init__(self, hass, key='ripple_presence'):
         from homeassistant.helpers.storage import Store as HassStorage
