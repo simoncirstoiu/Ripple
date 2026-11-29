@@ -63,11 +63,15 @@ class FakeZigbee2MQTT:
     def fire(self, topic, payload, retain=False):
         async_fire_mqtt_message(self.hass, topic, json.dumps(payload), retain=retain)
 
-    def boot(self):
+    def boot(self, with_states=True):
         self.fire(f'{BASE}/bridge/state', {'state': 'online'}, retain=True)
         self.fire(f'{BASE}/bridge/info', {'version': '2.6.0', 'config': {'advanced': {'network_key': [1, 2]}}}, retain=True)
         self.fire(f'{BASE}/bridge/converters', [], retain=True)
         self.fire(f'{BASE}/bridge/devices', [{k: v for k, v in d.items() if k != 'fw'} for d in self.devices], retain=True)
+        if with_states:
+            self.send_states()
+
+    def send_states(self):
         for d in self.devices:
             if d['fw']:
                 self.fire(f"{BASE}/{d['friendly_name']}", {'update': {'state': 'idle', 'installed_version': d['fw']}},
@@ -128,14 +132,14 @@ async def z2m(hass, mqtt_mock):
     return fake
 
 
-async def _setup(hass, z2m, allow_writes=False):
+async def _setup(hass, z2m, allow_writes=False, with_states=True):
     entry = MockConfigEntry(domain=DOMAIN, title='Ripple', data={'stack': 'z2m', 'base_topic': BASE},
                             options={'allow_writes': allow_writes, 'protected_devices': [], 'poll_interval_s': 60,
                                      'resync_minutes': 60})
     entry.add_to_hass(hass)
     setup = hass.async_create_task(hass.config_entries.async_setup(entry.entry_id))
     await asyncio.sleep(0.05)
-    z2m.boot()
+    z2m.boot(with_states)
     assert await setup
     rt = entry.runtime_data
     for _ in range(300):
@@ -183,4 +187,21 @@ async def test_three_element_identifiers_dont_break_discovery(hass, z2m):
     sense = {d['ieee'] for d in z2m.sim.fx['zha_devices'] if d.get('sense')}
     assert {d['ieee'] for d in rt.engine.ripple_devices()} == sense
     assert not rt.engine.status.get('error')
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_state_after_devices_probes_again(hass, z2m, monkeypatch):
+    """Device state is not retained: after a restart the version can come after bridge/devices (#104)."""
+    from custom_components.ripple_presence import z2mcore
+    monkeypatch.setattr(z2mcore, 'PROBE_SETTLE_S', 0.05)
+    entry, rt = await _setup(hass, z2m, with_states=False)
+    sense = {d['ieee'] for d in z2m.sim.fx['zha_devices'] if d.get('sense')}
+    assert sense and not rt.engine.ripple_devices()
+    z2m.send_states()
+    for _ in range(300):
+        await asyncio.sleep(0.02)
+        if {d['ieee'] for d in rt.engine.ripple_devices()} == sense and not rt.engine.status.get('probing'):
+            break
+    await hass.async_block_till_done()
+    assert {d['ieee'] for d in rt.engine.ripple_devices()} == sense
     await hass.config_entries.async_unload(entry.entry_id)

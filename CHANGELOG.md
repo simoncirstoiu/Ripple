@@ -4,6 +4,12 @@ All notable changes to Ripple for Home Assistant.
 
 Issue numbers refer to the GitHub repository.
 
+## 1.0.43 (2026-11-29)
+
+### Fixed
+
+- Zigbee2MQTT: Ripple switches are recognised again after a restart, when their firmware version arrives after the device list.
+
 ## 1.0.42 (2026-11-29)
 
 ### Added

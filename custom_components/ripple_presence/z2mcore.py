@@ -21,6 +21,7 @@ from .hacore import CoreError, _update_entity, update_info
 _LOGGER = logging.getLogger(__name__)
 DEFAULT_BASE = 'zigbee2mqtt'
 SENSE_NAMES = ('rippleSense', str(v5.CLUSTER))
+PROBE_SETTLE_S = 2
 UNSUPPORTED = 0x86
 FLASH_KEY = 'ripple_flash'
 PERMIT_MAX_S = 254
@@ -89,6 +90,8 @@ class Z2MCore:
         self.base = base.rstrip('/')
         self.connected = asyncio.Event()
         self.on_connect = []
+        self.on_probe_change = []
+        self._probe_timer = None
         self.version = HA_VERSION
         self.last_error = None
         self.bridge = {'state': None, 'info': None}
@@ -130,6 +133,9 @@ class Z2MCore:
         return self._loaded.is_set() and self.bridge['state'] != 'offline'
 
     def close(self):
+        if self._probe_timer:
+            self._probe_timer.cancel()
+            self._probe_timer = None
         for u in self._unsubs:
             u()
         self._unsubs.clear()
@@ -164,12 +170,32 @@ class Z2MCore:
         if ieee is None or not isinstance(data, dict):
             return
         skip = ('ripple', 'ripple_reply', FLASH_KEY)
+        before = self._probe_key(ieee)
         self._states[ieee] = {**self._states.get(ieee, {}), **{k: v for k, v in data.items() if k not in skip}}
+        if self._probe_key(ieee) != before:
+            self._probe_changed()
         self._on_flash_state(ieee, data)
         if 'ripple_reply' in data or 'ripple' in data:
             _LOGGER.debug('MQTT in %s %s', msg.topic, {k: data.get(k) for k in ('ripple', 'ripple_reply')})
         self._on_reply(data.get('ripple_reply'))
         self._on_report(ieee, data.get('ripple'), msg.retain)
+
+    def _probe_key(self, ieee):
+        d = self._devs.get(ieee)
+        return _sense_info(d, self._states.get(ieee, {}))[:2] if d else None
+
+    def _probe_changed(self):
+        """Device state is not retained, so the version can arrive after bridge/devices: probe again once it settles."""
+        if not self._loaded.is_set() or not self.on_probe_change:
+            return
+        if self._probe_timer:
+            self._probe_timer.cancel()
+        self._probe_timer = self.hass.loop.call_later(PROBE_SETTLE_S, self._fire_probe_change)
+
+    def _fire_probe_change(self):
+        self._probe_timer = None
+        for cb in list(self.on_probe_change):
+            self.hass.async_create_task(cb())
 
     def _on_bridge(self, what, data):
         if what == 'state':

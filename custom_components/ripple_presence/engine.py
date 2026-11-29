@@ -105,6 +105,9 @@ class Engine:
 
     async def start(self, spawn=asyncio.create_task):
         self.core.on_connect.append(self.refresh)
+        probe_change = getattr(self.core, 'on_probe_change', None)
+        if probe_change is not None:
+            probe_change.append(self.refresh)
         self._spawn = spawn
         spawn(self._poll_loop())
         spawn(self._reconcile_loop())
