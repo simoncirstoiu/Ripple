@@ -4,9 +4,10 @@ const src = readFileSync(new URL('../custom_components/ripple_presence/frontend/
 const pick = (name) => src.match(new RegExp(`  ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}`))[0];
 const one = (name) => src.match(new RegExp(`  ${name}\\([^)]*\\) \\{.*\\}\\n`))[0];
 const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter((k) => k != null && k !== false) });
-const names = ['lines', 'roomPage', 'linesTable', 'lineRow', 'histCard', 'memo', 'freshLine', 'calibrateRoom', 'calibrateLine', 'devicePage', 'tuneValues', 'lineLive', 'lineItem'];
+const names = ['lines', 'roomPage', 'linesTable', 'lineRow', 'histCard', 'memo', 'freshLine', 'calibrateRoom', 'calibrateLine', 'devicePage', 'tuneValues', 'lineLive', 'lineItem', 'liveCounts'];
+const top = src.match(/^const UNUSABLE = [\s\S]*?\n\}\n/m)[0];
 const P = new Function('h', 'lineKey', 'reachOf', 'clock', 'S_MAX', 'TO_BACKEND', 'memoNode',
-  `return class { ${names.map(pick).join(' ')} ${one('calSeconds')} }`)(h, (rx, tx) => `${rx}<${tx}`, () => null, () => 'never', 100, {}, (k, sig, build) => { memos.push([k, sig]); return build(); });
+  `${top} return class { ${names.map(pick).join(' ')} ${one('calSeconds')} }`)(h, (rx, tx) => `${rx}<${tx}`, () => null, () => 'never', 100, {}, (k, sig, build) => { memos.push([k, sig]); return build(); });
 const memos = [];
 const p = new P();
 const sw = { hall: { ieee: 'hall', name: 'Hall', links: [{ ieee: 'stairs', sens: 70 }, { ieee: 'door', sens: 70 }] },

@@ -1,0 +1,25 @@
+// Node check of the "Not usable" reason and of which Live lines count for a room.
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const src = readFileSync(new URL('../custom_components/ripple_presence/frontend/ripple-panel.js', import.meta.url), 'utf8');
+const top = src.match(/^const UNUSABLE = [\s\S]*?\n\}\n/m)[0];
+const lineProblem = new Function(`${top} return lineProblem;`)();
+const need = { rate: 3, level_min: -90 };
+assert.equal(lineProblem({ state: 'usable', need }), null);
+assert.equal(lineProblem({ state: 'unknown', need }), null);
+assert.equal(lineProblem({ state: 'blind', need: null }), null);
+assert.match(lineProblem({ state: 'no_frames', need }), /No frames/);
+assert.match(lineProblem({ state: 'low_rate', rate: 0.1, level: -70, need }), /too few frames \(0\.1 fr\/s, needs 3\)/);
+assert.match(lineProblem({ state: 'below_level_min', rate: 5, level: -93, need }), /signal too weak \(-93 dBm, needs above -90\)/);
+assert.match(lineProblem({ state: 'blind', rate: 5, level: -70, need }), /does not count/);
+const pick = src.match(/  liveCounts\(l\) \{[\s\S]*?\n  \}/)[0];
+const P = new Function('lineKey', `return class { ${pick} }`)((rx, tx) => `${rx}<${tx}`);
+const p = new P();
+p.S = { lv: { 'a<b': { on: true, vote: false }, 'a<c': { on: true, vote: null }, 'a<d': { on: true }, 'a<e': { on: false, vote: true } } };
+assert.equal(p.liveCounts({ rx: 'a', tx: 'b' }), false);
+assert.equal(p.liveCounts({ rx: 'a', tx: 'c' }), true);
+assert.equal(p.liveCounts({ rx: 'a', tx: 'c', parked: true }), false);
+assert.equal(p.liveCounts({ rx: 'a', tx: 'd' }), true);
+assert.equal(p.liveCounts({ rx: 'a', tx: 'e' }), true);
+assert.equal(p.liveCounts({ rx: 'a', tx: 'x' }), false);
+console.log('panel line problem OK');

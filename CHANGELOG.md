@@ -4,6 +4,19 @@ All notable changes to Ripple for Home Assistant.
 
 Issue numbers refer to the GitHub repository.
 
+## 1.0.44 (2026-11-29)
+
+### Fixed
+
+- The panel shows why a line is not usable on firmware 5.0.4 or newer: no frames from the sender, too few frames per second, or a signal weaker than **Weakest signal used** (#10).
+- A sender without Ripple firmware is heard about once every 10 s, so its lines stay not usable, and the panel now says so.
+- On firmware 5.0.4 or newer, the rooms list shows a room as Occupied only from lines that vote.
+- Live still shows the raw signal of every line, for debugging.
+
+### Changed
+
+- New line states `no_frames`, `low_rate` and `unknown` in the `links` attribute of the line sensor, see `docs/ARCHITECTURE.md`.
+
 ## 1.0.43 (2026-11-29)
 
 ### Fixed

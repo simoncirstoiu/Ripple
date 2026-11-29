@@ -42,6 +42,7 @@ button.link { background: none; border: 0; color: var(--primary); font: inherit;
 .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .col > .card { margin-bottom: 0; }
 .state.novote { background: transparent; border: 1px dashed var(--muted); color: var(--muted); }
+.state.bad { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); margin-left: 6px; }
 .rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
 .rooms .card { cursor: pointer; margin: 0; }
 table { width: 100%; border-collapse: collapse; }
@@ -68,6 +69,7 @@ button.devlink { font-weight: 500; }
 .lrow.mod { box-shadow: inset 3px 0 var(--primary); }
 .c-name { grid-area: name; overflow-wrap: anywhere; } .c-state { grid-area: state; } .c-gauge { grid-area: gauge; }
 .c-state .vote { display: block; color: var(--muted); font-size: 11px; }
+.c-state .why { display: block; color: var(--warn); font-size: 11px; margin-top: 2px; }
 .c-sens { grid-area: sens; } .c-last { grid-area: last; } .c-acts { grid-area: acts; }
 @container (max-width: 760px) {
   .lrow.lhead { display: none; }
@@ -361,6 +363,18 @@ function meterS(dev) {
 const P_SWITCH = 'M7,2H17A2,2 0 0,1 19,4V20A2,2 0 0,1 17,22H7A2,2 0 0,1 5,20V4A2,2 0 0,1 7,2M7,4V20H17V4H7M9,6H15V12H9V6Z';
 const P_DEVICE = 'M3,6H21V4H3C1.9,4 1,4.9 1,6V18A2,2 0 0,0 3,20H7V18H3V6M13,12H9V13.78C8.39,14.33 8,15.11 8,16C8,16.89 8.39,17.67 9,18.22V20H13V18.22C13.61,17.67 14,16.88 14,16C14,15.12 13.61,14.33 13,13.78V12M11,17.5A1.5,1.5 0 0,1 9.5,16A1.5,1.5 0 0,1 11,14.5A1.5,1.5 0 0,1 12.5,16A1.5,1.5 0 0,1 11,17.5M22,8H16A1,1 0 0,0 15,9V19A1,1 0 0,0 16,20H22A1,1 0 0,0 23,19V9A1,1 0 0,0 22,8M21,18H17V10H21V18Z';
 const VOTE_TITLE = 'Live, firmware 5.0.5: whether this line counts in its zones now (a line with no zone or parked never votes).';
+const UNUSABLE = new Set(['no_frames', 'low_rate', 'below_level_min', 'blind']);
+const UNUSABLE_TITLE = 'Firmware 5.0.4+: a line counts only when its sender is heard often enough and strong enough. '
+  + 'A sender with Ripple firmware and beacons on sends several frames per second; a device without Ripple sends rarely.';
+// Why a line does not detect, from what its receiver reports; null when it is usable or not known.
+function lineProblem(l) {
+  if (!UNUSABLE.has(l.state) || !l.need) return null;
+  if (l.state === 'no_frames') return 'No frames from the sender yet: measuring a new line, or the sender is silent or out of range';
+  const out = [];
+  if (l.rate != null && l.rate < l.need.rate) out.push(`too few frames (${l.rate} fr/s, needs ${l.need.rate})`);
+  if (l.level != null && l.level <= l.need.level_min) out.push(`signal too weak (${l.level} dBm, needs above ${l.need.level_min})`);
+  return `Not usable: ${out.length ? out.join(', ') : 'the receiver does not count this line'}`;
+}
 const API_LABEL = { update_firmware: 'update firmware', update_integration: 'update integration' };
 const API_HELP = { update_firmware: 'Older than Ripple firmware 5.0.3: Ripple shows this device but changes nothing on it until the firmware is updated.',
   update_integration: 'Newer firmware than this integration knows: Ripple changes nothing on this device until the integration is updated.' };
@@ -1088,7 +1102,8 @@ class RipplePanel extends HTMLElement {
     for (const rx of r.members) {
       const s = this.sw(rx);
       for (const l of (s && s.links) || []) {
-        out.push({ rx, tx: l.ieee, sens: l.sens, detecting: l.detecting, last: l.last_detection, parked: l.parked, state: l.state });
+        out.push({ rx, tx: l.ieee, sens: l.sens, detecting: l.detecting, last: l.last_detection, parked: l.parked, state: l.state,
+          level: l.level, rate: l.rate, need: l.need });
       }
     }
     return out;
@@ -1179,8 +1194,14 @@ class RipplePanel extends HTMLElement {
     patch(this._main, [...top, view].flat().filter(Boolean));
   }
 
+  // Live: a line counts for the room only when it votes (firmware 5.0.5+), else when it is on and not parked.
+  liveCounts(l) {
+    const v = this.S.lv[lineKey(l.rx, l.tx)] || {};
+    return typeof v.vote === 'boolean' ? v.vote : !!v.on && !l.parked;
+  }
+
   roomOcc(r) {
-    if (this.S.live[r.id]) return this.lines(r).some((l) => (this.S.lv[lineKey(l.rx, l.tx)] || {}).on);
+    if (this.S.live[r.id]) return this.lines(r).some((l) => this.liveCounts(l));
     return r.occupied;
   }
 
@@ -1199,7 +1220,7 @@ class RipplePanel extends HTMLElement {
     if (this._curRoom !== r.id) { this._curRoom = r.id; this.loadHist(r.id); }
     const live = !!this.S.live[r.id];
     const lines = this.lines(r);
-    const hits = lines.filter((l) => (live ? (this.S.lv[lineKey(l.rx, l.tx)] || {}).on : l.detecting));
+    const hits = lines.filter((l) => (live ? this.liveCounts(l) : l.detecting));
     const occ = live ? hits.length > 0 : r.occupied;
     return [
       h('div', { class: 'crumb' }, h('button', { class: 'link', onclick: () => this.go('rooms') }, 'Rooms'), ' / ', r.name,
@@ -1308,13 +1329,16 @@ class RipplePanel extends HTMLElement {
               : changed ? (now ? 'With the new sensitivity it would trigger now.' : 'With the new sensitivity it would not trigger.')
                 : now ? 'Triggering.' : rc.from ? `Would trigger from sensitivity ${rc.from}.` : 'Below every sensitivity.';
         const last = (this.S.lv[k] || {}).last_on || l.last;
+        const problem = l.parked ? null : lineProblem(l);
         return h('div', { key: k, class: 'lrow' + (detecting ? ' hit' : '') + (changed ? ' mod' : '') },
           cell('name', [l.rx, l.tx, l.parked, this.devName(l.rx), this.devName(l.tx)], () =>
             h('div', { key: `${k}|name`, class: 'c-name linename' }, this.devLink(l.rx, r.id), ' listens to ', this.devLink(l.tx, r.id),
               h('small', {}, l.parked ? 'receiver ← sender, parked (does not vote)' : 'receiver ← sender'))),
-          cell('state', [detecting, vote], () => h('div', { key: `${k}|state`, class: 'c-state' },
+          cell('state', [detecting, vote, problem], () => h('div', { key: `${k}|state`, class: 'c-state' },
             detecting ? h('span', { class: 'state det' }, 'Detecting') : h('span', { class: 'state calm' }, 'Quiet'),
-            vote === null ? null : h('small', { class: 'vote', title: VOTE_TITLE }, vote ? 'votes' : 'no vote'))),
+            vote === null ? null : h('small', { class: 'vote', title: VOTE_TITLE }, vote ? 'votes' : 'no vote'),
+            problem ? h('span', { class: 'state bad', title: `${problem}. ${UNUSABLE_TITLE}` }, 'Not usable') : null,
+            problem ? h('small', { class: 'why' }, problem) : null)),
           h('div', { key: `${k}|gauge`, class: 'c-gauge' }, g,
             cell('gscale', [], () => h('div', { key: `${k}|gscale`, class: 'gscale' }, h('span', {}, '1'), h('span', {}, '100'))),
             h('div', { class: 'gnote' + (changed && now ? ' would' : '') }, note)),

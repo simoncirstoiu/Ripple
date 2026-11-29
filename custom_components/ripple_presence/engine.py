@@ -984,9 +984,7 @@ class Engine:
             if not x or nwk not in sent:
                 state = 'missing' if not x else 'not_sent'
             elif api == 5:  # a line votes without a capture; only its rate and level gate it
-                state = ('calibrated' if info.get('calibrated') else 'usable') if info.get('usable') else (
-                    'below_level_min' if info.get('level_dbm') is not None and info['level_dbm'] < tune['level_min']
-                    else 'blind')
+                state = ('calibrated' if info.get('calibrated') else 'usable') if info.get('usable') else _unusable(info, tune)
             else:
                 state = 'not_learned' if not info.get('calibrated') else 'calibrated' if info.get('usable') else 'blind'
             out.append({'ieee': s, 'name': x['name'] if x else s, 'area': x['area'] if x else None, 'state': state,
@@ -1000,7 +998,8 @@ class Engine:
                         'evidence_pct': _pct(info.get('hits'), info.get('m')),
                         'last_on': nwk is not None and nwk == self._last_on_nwk(ieee),
                         'last_detection': self._line_last(ieee, s),
-                        'det': _det_params(info, fw_lines.get(nwk), tune, api)})
+                        'det': _det_params(info, fw_lines.get(nwk), tune, api),
+                        'need': {'level_min': tune['level_min'], 'rate': _need_rate(info, tune) / 10} if api == 5 else None})
         return out
 
     @staticmethod
@@ -1338,6 +1337,25 @@ def _det_params(info, fw_line, tune, api=3):
     thr, m = v5.motion_params(s, api)
     return {'api': api, 's': s, 'rate_d': info['rate_d'], 'thr_db': thr / 4 if api == 5 else thr, 'm': m,
             'off_s': tune['off_s'], 'decim': (info['rate_d'] + 124) // 125 if info['rate_d'] > 125 else 1}
+
+
+def _need_rate(info, tune):
+    """The rate a 5.0.4+ line needs to become usable, in 0.1 fr/s: lower when the sender's relay state is known."""
+    return tune['rate_state_d'] if info.get('peer_known') else tune['rate_nostate_d']
+
+
+def _unusable(info, tune):
+    """Why a 5.0.4+ line is not usable, from the same rate and level rule the firmware applies at each block."""
+    if not info:
+        return 'unknown'  # no diagnostics read yet, e.g. right after a restart
+    level, rate = info.get('level_dbm'), info.get('rate_d') or 0
+    if not rate and not level:
+        return 'no_frames'
+    if rate < _need_rate(info, tune):
+        return 'low_rate'
+    if level is not None and level <= tune['level_min']:
+        return 'below_level_min'
+    return 'blind'
 
 
 def _detecting(info, api=3):

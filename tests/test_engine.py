@@ -1070,10 +1070,38 @@ class ApiTests(unittest.TestCase):
                 st['sense_api'] = 5
         e, _ = asyncio.run(make('synthetic.json', patch=build5))
         w = by_name(e, 'Kitchen worktop switch')
-        self.assertTrue(all(r['state'] in ('usable', 'calibrated', 'below_level_min', 'blind') for r in e.links(w['ieee'])))
+        self.assertTrue(all(r['state'] in ('usable', 'calibrated', 'below_level_min', 'low_rate', 'no_frames', 'blind')
+                            for r in e.links(w['ieee'])))
         self.assertNotIn('not_learned', {r['state'] for r in e.links(w['ieee'])})
         room = next(r for r in e.rooms() if r['name'] == 'Kitchen')
         self.assertFalse(room['needs_calibration'])
+
+    def test_504_unusable_reason(self):
+        from custom_components.ripple_presence.engine import _unusable, _need_rate
+        t = {**v5.tune_defaults(5)}
+        self.assertEqual(_unusable({}, t), 'unknown')
+        self.assertEqual(_unusable({'level_dbm': 0, 'rate_d': 0}, t), 'no_frames')
+        self.assertEqual(_unusable({'level_dbm': -70, 'rate_d': 1}, t), 'low_rate')
+        self.assertEqual(_unusable({'level_dbm': -70, 'rate_d': 25}, t), 'low_rate')
+        self.assertEqual(_unusable({'level_dbm': -70, 'rate_d': 25, 'peer_known': True}, t), 'blind')
+        self.assertEqual(_unusable({'level_dbm': -93, 'rate_d': 50}, t), 'below_level_min')
+        self.assertEqual(_unusable({'level_dbm': t['level_min'], 'rate_d': 50}, t), 'below_level_min')
+        self.assertEqual(_need_rate({'peer_known': True}, t), t['rate_state_d'])
+        self.assertEqual(_need_rate({}, t), t['rate_nostate_d'])
+
+    def test_504_links_need_and_unread_diag(self):
+        def build5(fx):
+            for st in fx['state'].values():
+                st['sense_api'] = 5
+        e3, _ = asyncio.run(make('synthetic.json'))
+        w3 = by_name(e3, 'Kitchen worktop switch')
+        self.assertTrue(all(r['need'] is None for r in e3.links(w3['ieee'])))
+        e, _ = asyncio.run(make('synthetic.json', patch=build5))
+        w = by_name(e, 'Kitchen worktop switch')
+        self.assertTrue(all(r['need'] for r in e.links(w['ieee'])))
+        for k in ('link_a', 'link_b'):
+            e.devices[w['ieee']]['config'].pop(k, None)
+        self.assertEqual({r['state'] for r in e.links(w['ieee'])}, {'unknown'})
 
     def test_newer_api_asks_for_an_integration_update(self):
         def newer(fx):

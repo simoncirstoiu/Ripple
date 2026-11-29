@@ -171,8 +171,12 @@ Ripple in the sidebar has four tabs.
   Line states:\
   **calibrated**: the line votes and has a calibration.\
   **usable**: the line votes, not calibrated yet.\
-  **blind**: too few packets to vote.\
+  **no_frames**: firmware 5.0.4+, no frames from the sender yet.\
+  **low_rate**: firmware 5.0.4+, the sender is heard too rarely to vote (a device without Ripple firmware sends about one frame every 10 s).\
   **below_level_min**: the signal is weaker than **Weakest signal used**.\
+  **blind**: the receiver does not count the line for another reason (on firmware before 5.0.4: too few packets to vote).\
+  **unknown**: the line diagnostics were not read yet, for example right after a restart.\
+  The panel shows **Not usable** with the reason and the numbers for no_frames, low_rate, below_level_min and blind.\
   **not_sent**: the line is saved in Ripple but not written to the device yet.\
   **missing**: the sender is no longer in Home Assistant.
 
